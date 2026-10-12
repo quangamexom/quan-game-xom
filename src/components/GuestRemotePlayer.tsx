@@ -41,12 +41,29 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
   const [showControlsGuide, setShowControlsGuide] = useState<boolean>(false);
   const [controlsConnected, setControlsConnected] = useState<boolean>(false);
   const [hostVisible, setHostVisible] = useState<boolean>(true);
+  const [videoState, setVideoState] = useState<'waiting' | 'playing' | 'stalled'>('waiting');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<GuestWebRTCSession | null>(null);
   const gamepadPollingRef = useRef<number | null>(null);
   const prevGamepadButtonsRef = useRef<Record<string, boolean>>({});
+  const videoWaitStartedRef = useRef<number | null>(null);
+  const lastVideoFrameAtRef = useRef<number | null>(null);
+
+  const attachRemoteStream = useCallback((stream: MediaStream) => {
+    const video = videoRef.current;
+    if (!video || !stream.getVideoTracks().length) return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+      videoWaitStartedRef.current = Date.now();
+      lastVideoFrameAtRef.current = null;
+      setVideoState('waiting');
+    }
+    video.play().catch((error) => {
+      console.warn('[GuestRemotePlayer] Remote video playback did not start:', error);
+    });
+  }, []);
 
   // Helper to send P2 button action
   const handleButtonAction = useCallback((action: 'keydown' | 'keyup', button: NetplayButton) => {
@@ -83,20 +100,16 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
       setConnectionState('connecting');
       setControlsConnected(false);
       setHostVisible(true);
+      setVideoState('waiting');
+      videoWaitStartedRef.current = null;
+      lastVideoFrameAtRef.current = null;
       console.log(`[GuestRemotePlayer] 🎮 Initializing new GuestWebRTCSession for room [${roomId}]...`);
       const session = new GuestWebRTCSession(roomId);
 
       session.onRemoteStream = (stream) => {
         if (isCancelled) return;
         console.log('[GuestRemotePlayer] 📺 Received MediaStream from Host. Stream tracks:', stream.getTracks().map(t => `${t.kind}:${t.id}:${t.readyState}`));
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().then(() => {
-            console.log('[GuestRemotePlayer] ✅ Video playback started successfully!');
-          }).catch((e) => {
-            console.warn('[GuestRemotePlayer] Video autoplay requires mute initially:', e);
-          });
-        }
+        attachRemoteStream(stream);
       };
 
       session.onConnectionStateChange = (state, iceState) => {
@@ -148,12 +161,13 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
         sessionRef.current.destroy('guest_effect_cleanup');
         sessionRef.current = null;
       }
+      if (videoRef.current) videoRef.current.srcObject = null;
       if (gamepadPollingRef.current) {
         cancelAnimationFrame(gamepadPollingRef.current);
         gamepadPollingRef.current = null;
       }
     };
-  }, [roomId]);
+  }, [roomId, attachRemoteStream]);
 
   // Manual reconnect — called by "Thử Kết Nối Lại" button
   const handleReconnect = useCallback(() => {
@@ -164,14 +178,15 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
     setConnectionState('connecting');
     setControlsConnected(false);
     setHostVisible(true);
+    setVideoState('waiting');
+    videoWaitStartedRef.current = null;
+    lastVideoFrameAtRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
     console.log(`[GuestRemotePlayer] 🔄 Manual reconnect for room [${roomId}]...`);
     const session = new GuestWebRTCSession(roomId);
 
     session.onRemoteStream = (stream) => {
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play().catch(() => {});
-      }
+      attachRemoteStream(stream);
     };
     session.onConnectionStateChange = (state, iceState) => {
       if (state === 'connected' || iceState === 'connected' || iceState === 'completed') {
@@ -199,7 +214,49 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
     };
     session.start();
     sessionRef.current = session;
-  }, [roomId]);
+  }, [roomId, attachRemoteStream]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !video.requestVideoFrameCallback) return;
+    let active = true;
+    let callbackId: number;
+    const watchFrame = () => {
+      callbackId = video.requestVideoFrameCallback(() => {
+        if (!active) return;
+        lastVideoFrameAtRef.current = Date.now();
+        setVideoState('playing');
+        watchFrame();
+      });
+    };
+    watchFrame();
+    return () => {
+      active = false;
+      video.cancelVideoFrameCallback(callbackId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (connectionState !== 'connected') {
+      videoWaitStartedRef.current = null;
+      return;
+    }
+    if (videoWaitStartedRef.current === null) videoWaitStartedRef.current = Date.now();
+    const timer = window.setInterval(() => {
+      const video = videoRef.current;
+      if (video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+        const lastFrame = lastVideoFrameAtRef.current;
+        if (!document.hidden && lastFrame !== null && Date.now() - lastFrame > 8000) {
+          setVideoState('stalled');
+        } else if (!video.requestVideoFrameCallback) {
+          setVideoState('playing');
+        }
+      } else if (videoWaitStartedRef.current !== null && Date.now() - videoWaitStartedRef.current > 8000) {
+        setVideoState('stalled');
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [connectionState]);
   useEffect(() => {
     const KEY_TO_BUTTON: Record<string, NetplayButton> = {
       // Directional (Arrows or WASD)
@@ -448,8 +505,25 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           autoPlay
           playsInline
           muted={isMuted}
+          onLoadedData={() => {
+            lastVideoFrameAtRef.current = Date.now();
+            setVideoState('playing');
+          }}
+          onError={() => setVideoState('stalled')}
           className="w-full h-full object-contain pointer-events-none"
         />
+
+        {connectionState === 'connected' && videoState !== 'playing' && (
+          <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-slate-950/85 px-5 text-center font-mono text-sm text-white">
+            <Radio className="h-8 w-8 text-amber-400 animate-pulse" />
+            <span>{videoState === 'stalled' ? 'Đã kết nối P1 nhưng chưa nhận được hình game.' : 'Đã kết nối P1, đang chờ khung hình game...'}</span>
+            {videoState === 'stalled' && (
+              <button type="button" onClick={handleReconnect} className="rounded-lg bg-amber-500 px-4 py-2 font-bold text-slate-950">
+                Thử kết nối lại
+              </button>
+            )}
+          </div>
+        )}
 
         {connectionState === 'connected' && (!controlsConnected || !hostVisible) && (
           <div className="absolute top-3 left-3 right-3 z-30 rounded-lg border border-amber-500/60 bg-slate-950/90 px-3 py-2 text-center text-xs font-mono text-amber-200">

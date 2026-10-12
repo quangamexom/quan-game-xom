@@ -866,20 +866,22 @@ export const EmulatorZone: React.FC = () => {
         const bodyPreview = iframeDoc?.body?.innerHTML ? iframeDoc.body.innerHTML.substring(0, 150).replace(/\n/g, ' ') : '(empty)';
         console.log(`[HostWebRTC Setup] iframeDoc exists: ${Boolean(iframeDoc)} | Body HTML preview: "${bodyPreview}"`);
 
-        const canvas = iframeDoc?.querySelector('canvas');
-        if (!canvas) {
-          console.log(`[HostWebRTC Setup] ⏳ Canvas not found yet inside iframe (attempt #${retryCount}), retrying in 400ms...`);
+        const emulator = (iframe.contentWindow as any)?.EJS_emulator;
+        const canvas = emulator?.canvas as HTMLCanvasElement | undefined;
+        if (!emulator?.started || !canvas?.isConnected || canvas.width < 160 || canvas.height < 120) {
+          console.log(`[HostWebRTC Setup] ⏳ Waiting for the running EmulatorJS canvas (attempt #${retryCount}, started: ${Boolean(emulator?.started)}, size: ${canvas?.width || 0}x${canvas?.height || 0})...`);
           captureRetryTimeout = setTimeout(startHostStreaming, 400);
           return;
         }
 
-        console.log(`[HostWebRTC Setup] 🎬 Canvas FOUND! (size: ${canvas.width}x${canvas.height}). Capturing 60fps video stream...`);
+        console.log(`[HostWebRTC Setup] 🎬 EmulatorJS canvas ready (${canvas.width}x${canvas.height}). Capturing 30fps video stream...`);
         const videoStream = (canvas as any).captureStream
-          ? (canvas as any).captureStream(60)
-          : (canvas as any).mozCaptureStream?.(60);
+          ? (canvas as any).captureStream(30)
+          : (canvas as any).mozCaptureStream?.(30);
 
-        if (!videoStream) {
-          console.warn('[HostWebRTC Setup] ❌ canvas.captureStream not supported or returned null.');
+        if (!videoStream?.getVideoTracks().length) {
+          console.warn('[HostWebRTC Setup] ❌ Emulator canvas did not produce a video track.');
+          captureRetryTimeout = setTimeout(startHostStreaming, 1000);
           return;
         }
 
@@ -951,7 +953,7 @@ export const EmulatorZone: React.FC = () => {
 
     // Listen for Game Start event from inside iframe
     const handleMessage = (e: MessageEvent) => {
-      if (e.data && e.data.type === 'EJS_GAME_STARTED') {
+      if (e.source === emulatorIframeRef.current?.contentWindow && e.data && e.data.type === 'EJS_GAME_STARTED') {
         console.log('[HostWebRTC Setup] 🎮 EJS_GAME_STARTED received from iframe. Initializing stream capture immediately...');
         startHostStreaming();
       }

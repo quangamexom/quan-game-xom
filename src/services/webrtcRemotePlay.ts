@@ -352,6 +352,7 @@ export class GuestWebRTCSession {
   private processedHostCandidates = new Set<string>();
   private pollInterval: any = null;
   private pingInterval: any = null;
+  private remoteStream: MediaStream | null = null;
 
   public onRemoteStream?: (stream: MediaStream) => void;
   public onConnectionStateChange?: (state: RTCPeerConnectionState, iceState?: RTCIceConnectionState) => void;
@@ -372,12 +373,25 @@ export class GuestWebRTCSession {
       // Handle receiving remote MediaStream from Host
       this.peerConnection.ontrack = (event) => {
         console.log(`%c[GuestWebRTC] 📺 [Track] Received remote track from Host: ${event.track.kind} (${event.track.id}, readyState: ${event.track.readyState})`, 'color: #10b981; font-weight: bold;');
-        this.onConnectionStateChange?.('connected', 'connected');
         if (event.streams && event.streams[0]) {
-          this.onRemoteStream?.(event.streams[0]);
+          if (!this.remoteStream) this.remoteStream = event.streams[0];
+          else if (this.remoteStream !== event.streams[0]) {
+            for (const track of event.streams[0].getTracks()) {
+              if (!this.remoteStream.getTracks().some((existing) => existing.id === track.id)) {
+                this.remoteStream.addTrack(track);
+              }
+            }
+          }
         } else {
-          const stream = new MediaStream([event.track]);
-          this.onRemoteStream?.(stream);
+          if (!this.remoteStream) this.remoteStream = new MediaStream();
+          if (!this.remoteStream.getTracks().some((track) => track.id === event.track.id)) {
+            this.remoteStream.addTrack(event.track);
+          }
+        }
+        // Audio can arrive before video. Never replace a playing video element
+        // with an audio-only stream or claim that a received track is a frame.
+        if (event.track.kind === 'video' && this.remoteStream.getVideoTracks().length > 0) {
+          this.onRemoteStream?.(this.remoteStream);
         }
       };
 
@@ -609,5 +623,6 @@ export class GuestWebRTCSession {
       try { this.peerConnection.close(); } catch (e) {}
       this.peerConnection = null;
     }
+    this.remoteStream = null;
   }
 }
