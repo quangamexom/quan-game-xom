@@ -35,7 +35,12 @@ export interface PongMessage {
   t: number;
 }
 
-export type WebRTCDataMessage = P2InputMessage | PingMessage | PongMessage;
+export interface HostVisibilityMessage {
+  type: 'host_visibility';
+  visible: boolean;
+}
+
+export type WebRTCDataMessage = P2InputMessage | PingMessage | PongMessage | HostVisibilityMessage;
 
 export const RTC_CONFIG: RTCConfiguration = {
   iceServers: [
@@ -50,21 +55,12 @@ export const RTC_CONFIG: RTCConfiguration = {
   iceCandidatePoolSize: 10
 };
 
-// Player 2 key mapping for EmulatorJS
-// We map these unambiguous physical key events when Player 2 presses a button
-export const P2_KEY_MAPPINGS: Record<NetplayButton, { key: string; code: string; keyCode: number }> = {
-  UP: { key: 'w', code: 'KeyW', keyCode: 87 },
-  DOWN: { key: 's', code: 'KeyS', keyCode: 83 },
-  LEFT: { key: 'a', code: 'KeyA', keyCode: 65 },
-  RIGHT: { key: 'd', code: 'KeyD', keyCode: 68 },
-  B: { key: 'k', code: 'KeyK', keyCode: 75 },
-  A: { key: 'l', code: 'KeyL', keyCode: 76 },
-  Y: { key: 'j', code: 'KeyJ', keyCode: 74 },
-  X: { key: 'i', code: 'KeyI', keyCode: 73 },
-  L: { key: 'u', code: 'KeyU', keyCode: 85 },
-  R: { key: 'o', code: 'KeyO', keyCode: 79 },
-  SELECT: { key: 'b', code: 'KeyB', keyCode: 66 },
-  START: { key: 'v', code: 'KeyV', keyCode: 86 }
+// EmulatorJS / Libretro control slots. Player indices are zero-based, so
+// remote P2 input must be sent to player index 1 by the host iframe.
+export const P2_BUTTON_INDEX: Record<NetplayButton, number> = {
+  B: 0, Y: 1, SELECT: 2, START: 3,
+  UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7,
+  A: 8, X: 9, L: 10, R: 11
 };
 
 // =========================================================================
@@ -80,11 +76,17 @@ export class HostWebRTCSession {
   private processedGuestCandidates = new Set<string>();
   private pollInterval: any = null;
   private pingInterval: any = null;
+  private heldGuestButtons = new Set<NetplayButton>();
 
   public onPlayer2Input?: (action: 'keydown' | 'keyup', button: NetplayButton) => void;
   public onConnectionStateChange?: (state: RTCPeerConnectionState, iceState?: RTCIceConnectionState) => void;
   public onLatencyUpdate?: (pingMs: number) => void;
   public onError?: (error: Error) => void;
+  private sendVisibility = () => {
+    if (this.dataChannel?.readyState === 'open') {
+      this.dataChannel.send(JSON.stringify({ type: 'host_visibility', visible: !document.hidden } satisfies HostVisibilityMessage));
+    }
+  };
 
   constructor(roomId: string, mediaStream: MediaStream) {
     this.roomId = roomId.trim().toLowerCase();
@@ -108,10 +110,9 @@ export class HostWebRTCSession {
         console.warn(`[HostWebRTC] ⚠️ No MediaStream provided to HostWebRTCSession!`);
       }
 
-      // Create unordered, maxRetransmits: 0 DataChannel for ultra-low latency inputs
+      // Button releases must arrive in order; dropping one can leave a button held.
       this.dataChannel = this.peerConnection.createDataChannel('p2_controls', {
-        ordered: false,
-        maxRetransmits: 0
+        ordered: true
       });
       console.log(`[HostWebRTC] 🎮 [Step 3/5] Created RTCDataChannel 'p2_controls'`);
 
@@ -169,9 +170,13 @@ export class HostWebRTCSession {
       console.log(`%c[HostWebRTC] ✅ 🎉 DataChannel 'p2_controls' OPENED with Guest! Remote Play active.`, 'color: #10b981; font-weight: bold; font-size: 13px;');
       this.onConnectionStateChange?.('connected', 'connected');
       this.startPingLoop();
+      this.sendVisibility();
+      document.addEventListener('visibilitychange', this.sendVisibility);
     };
 
     channel.onclose = () => {
+      document.removeEventListener('visibilitychange', this.sendVisibility);
+      this.releaseGuestButtons();
       console.log(`[HostWebRTC] ❌ DataChannel closed.`);
       if (this.pingInterval) clearInterval(this.pingInterval);
     };
@@ -184,7 +189,12 @@ export class HostWebRTCSession {
       try {
         const data = JSON.parse(event.data) as WebRTCDataMessage;
         if (data.type === 'p2_input') {
-          this.onPlayer2Input?.(data.action, data.button);
+          if (Object.prototype.hasOwnProperty.call(P2_BUTTON_INDEX, data.button) &&
+              (data.action === 'keydown' || data.action === 'keyup')) {
+            if (data.action === 'keydown') this.heldGuestButtons.add(data.button);
+            else this.heldGuestButtons.delete(data.button);
+            this.onPlayer2Input?.(data.action, data.button);
+          }
         } else if (data.type === 'ping') {
           // Respond to guest ping with pong
           const pong: PongMessage = { type: 'pong', t: data.t };
@@ -210,6 +220,11 @@ export class HostWebRTCSession {
         } catch (e) {}
       }
     }, 1500);
+  }
+
+  private releaseGuestButtons() {
+    for (const button of this.heldGuestButtons) this.onPlayer2Input?.('keyup', button);
+    this.heldGuestButtons.clear();
   }
 
   private async sendSignal(type: 'offer' | 'answer' | 'candidate', payload: any, role: 'p1' | 'p2') {
@@ -304,6 +319,8 @@ export class HostWebRTCSession {
   public destroy(reason: string = 'component_unmount') {
     if (this.isDestroyed) return;
     this.isDestroyed = true;
+    document.removeEventListener('visibilitychange', this.sendVisibility);
+    this.releaseGuestButtons();
     console.log(`%c[HostWebRTC] 🛑 Session destroyed. Reason: "${reason}"`, 'color: #ef4444; font-weight: bold;');
 
     if (this.pollInterval) clearInterval(this.pollInterval);
@@ -340,6 +357,8 @@ export class GuestWebRTCSession {
   public onConnectionStateChange?: (state: RTCPeerConnectionState, iceState?: RTCIceConnectionState) => void;
   public onLatencyUpdate?: (pingMs: number) => void;
   public onError?: (error: Error) => void;
+  public onControlChannelChange?: (ready: boolean) => void;
+  public onHostVisibilityChange?: (visible: boolean) => void;
 
   constructor(roomId: string) {
     this.roomId = roomId.trim().toLowerCase();
@@ -410,10 +429,12 @@ export class GuestWebRTCSession {
     channel.onopen = () => {
       console.log(`%c[GuestWebRTC] ✅ 🎉 DataChannel OPENED with Host! Can now transmit Player 2 inputs.`, 'color: #10b981; font-weight: bold; font-size: 13px;');
       this.onConnectionStateChange?.('connected', 'connected');
+      this.onControlChannelChange?.(true);
       this.startPingLoop();
     };
 
     channel.onclose = () => {
+      this.onControlChannelChange?.(false);
       console.log(`[GuestWebRTC] ❌ DataChannel closed.`);
       if (this.pingInterval) clearInterval(this.pingInterval);
     };
@@ -433,6 +454,8 @@ export class GuestWebRTCSession {
           const now = performance.now();
           const rtt = Math.round(now - data.t);
           this.onLatencyUpdate?.(rtt);
+        } else if (data.type === 'host_visibility') {
+          this.onHostVisibilityChange?.(data.visible);
         }
       } catch (e) {}
     };
@@ -450,7 +473,7 @@ export class GuestWebRTCSession {
     }, 1500);
   }
 
-  public sendInput(action: 'keydown' | 'keyup', button: NetplayButton) {
+  public sendInput(action: 'keydown' | 'keyup', button: NetplayButton): boolean {
     if (this.dataChannel && this.dataChannel.readyState === 'open') {
       const msg: P2InputMessage = {
         type: 'p2_input',
@@ -459,10 +482,12 @@ export class GuestWebRTCSession {
       };
       try {
         this.dataChannel.send(JSON.stringify(msg));
+        return true;
       } catch (e) {
         console.warn(`[GuestWebRTC] Send input failed:`, e);
       }
     }
+    return false;
   }
 
   private async sendSignal(type: 'offer' | 'answer' | 'candidate', payload: any, role: 'p1' | 'p2') {
@@ -567,6 +592,7 @@ export class GuestWebRTCSession {
   public destroy(reason: string = 'component_unmount') {
     if (this.isDestroyed) return;
     this.isDestroyed = true;
+    this.onControlChannelChange?.(false);
     console.log(`%c[GuestWebRTC] 🛑 Session destroyed. Reason: "${reason}"`, 'color: #ef4444; font-weight: bold;');
 
     if (this.pollInterval) clearInterval(this.pollInterval);

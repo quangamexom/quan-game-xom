@@ -39,6 +39,8 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [activeButtons, setActiveButtons] = useState<Set<NetplayButton>>(new Set());
   const [showControlsGuide, setShowControlsGuide] = useState<boolean>(false);
+  const [controlsConnected, setControlsConnected] = useState<boolean>(false);
+  const [hostVisible, setHostVisible] = useState<boolean>(true);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -48,9 +50,7 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
 
   // Helper to send P2 button action
   const handleButtonAction = useCallback((action: 'keydown' | 'keyup', button: NetplayButton) => {
-    if (sessionRef.current) {
-      sessionRef.current.sendInput(action, button);
-    }
+    if (!sessionRef.current?.sendInput(action, button)) return;
     setActiveButtons((prev) => {
       const next = new Set(prev);
       if (action === 'keydown') next.add(button);
@@ -81,6 +81,8 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
       }
 
       setConnectionState('connecting');
+      setControlsConnected(false);
+      setHostVisible(true);
       console.log(`[GuestRemotePlayer] 🎮 Initializing new GuestWebRTCSession for room [${roomId}]...`);
       const session = new GuestWebRTCSession(roomId);
 
@@ -117,6 +119,16 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
         if (isCancelled) return;
         setPingMs(latency);
       };
+      session.onControlChannelChange = (ready) => {
+        if (!isCancelled) {
+          setControlsConnected(ready);
+          prevGamepadButtonsRef.current = {};
+          if (!ready) setActiveButtons(new Set());
+        }
+      };
+      session.onHostVisibilityChange = (visible) => {
+        if (!isCancelled) setHostVisible(visible);
+      };
 
       session.onError = (err) => {
         if (isCancelled) return;
@@ -150,6 +162,8 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
       sessionRef.current = null;
     }
     setConnectionState('connecting');
+    setControlsConnected(false);
+    setHostVisible(true);
     console.log(`[GuestRemotePlayer] 🔄 Manual reconnect for room [${roomId}]...`);
     const session = new GuestWebRTCSession(roomId);
 
@@ -173,6 +187,12 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
       }
     };
     session.onLatencyUpdate = (latency) => setPingMs(latency);
+    session.onControlChannelChange = (ready) => {
+      setControlsConnected(ready);
+      prevGamepadButtonsRef.current = {};
+      if (!ready) setActiveButtons(new Set());
+    };
+    session.onHostVisibilityChange = setHostVisible;
     session.onError = (err) => {
       console.error('[GuestRemotePlayer Error]:', err);
       setConnectionState('failed');
@@ -252,10 +272,7 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
       5: 'R',       // Right Bumper
       8: 'SELECT',  // Back / Share
       9: 'START',   // Start / Options
-      12: 'UP',     // D-Pad Up
-      13: 'DOWN',   // D-Pad Down
-      14: 'LEFT',   // D-Pad Left
-      15: 'RIGHT'   // D-Pad Right
+      // D-pad and analog stick are combined below for each direction.
     };
 
     const pollGamepad = () => {
@@ -281,7 +298,7 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
         const axisX = gp.axes[0] || 0;
         const axisY = gp.axes[1] || 0;
 
-        const checkAxis = (direction: NetplayButton, active: boolean) => {
+        const checkDirection = (direction: NetplayButton, active: boolean) => {
           const wasActive = prevGamepadButtonsRef.current[direction] || false;
           if (active && !wasActive) {
             handleButtonAction('keydown', direction);
@@ -292,10 +309,10 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           }
         };
 
-        checkAxis('LEFT', axisX < -0.45);
-        checkAxis('RIGHT', axisX > 0.45);
-        checkAxis('UP', axisY < -0.45);
-        checkAxis('DOWN', axisY > 0.45);
+        checkDirection('LEFT', Boolean(gp.buttons[14]?.pressed) || axisX < -0.45);
+        checkDirection('RIGHT', Boolean(gp.buttons[15]?.pressed) || axisX > 0.45);
+        checkDirection('UP', Boolean(gp.buttons[12]?.pressed) || axisY < -0.45);
+        checkDirection('DOWN', Boolean(gp.buttons[13]?.pressed) || axisY > 0.45);
       }
 
       gamepadPollingRef.current = requestAnimationFrame(pollGamepad);
@@ -309,15 +326,24 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
     };
   }, [handleButtonAction]);
 
+  useEffect(() => {
+    const syncFullscreen = () => {
+      setIsFullscreen(document.fullscreenElement === containerRef.current);
+      // Some browsers pause remote playback during the resize transition.
+      if (videoRef.current?.paused) videoRef.current.play().catch(() => {});
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
   // Toggle Fullscreen
-  const toggleFullscreen = () => {
+  const toggleFullscreen = async () => {
     if (!containerRef.current) return;
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
-    } else {
-      document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
+    try {
+      if (document.fullscreenElement === containerRef.current) await document.exitFullscreen();
+      else await containerRef.current.requestFullscreen();
+    } catch (error) {
+      console.warn('[GuestRemotePlayer] Fullscreen unavailable:', error);
     }
   };
 
@@ -347,7 +373,7 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl flex flex-col items-center select-none"
+      className="qgx-guest-player relative w-full rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl flex flex-col items-center select-none fullscreen:w-screen fullscreen:h-screen fullscreen:rounded-none fullscreen:border-0"
     >
       {/* Top Header Bar */}
       <div className="w-full px-4 py-2.5 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-slate-800 flex items-center justify-between text-xs font-mono z-20">
@@ -415,7 +441,7 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
       </div>
 
       {/* Main Video Stream Container */}
-      <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] max-h-[75vh] bg-black flex items-center justify-center overflow-hidden">
+      <div className="qgx-guest-video relative w-full aspect-[4/3] sm:aspect-[16/10] max-h-[75vh] bg-black flex items-center justify-center overflow-hidden">
         {/* WebRTC Video Element */}
         <video
           ref={videoRef}
@@ -424,6 +450,14 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           muted={isMuted}
           className="w-full h-full object-contain pointer-events-none"
         />
+
+        {connectionState === 'connected' && (!controlsConnected || !hostVisible) && (
+          <div className="absolute top-3 left-3 right-3 z-30 rounded-lg border border-amber-500/60 bg-slate-950/90 px-3 py-2 text-center text-xs font-mono text-amber-200">
+            {!hostVisible
+              ? 'Màn hình P1 đang ở nền. Trình duyệt có thể tạm dừng game; hãy giữ cửa sổ P1 hiển thị.'
+              : 'Đang kết nối tay cầm P2...'}
+          </div>
+        )}
 
         {/* Unmute Prompt Floating Banner */}
         {isMuted && !hasUserUnmuted && connectionState === 'connected' && (
@@ -571,15 +605,15 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
       </div>
 
       {/* On-Screen Virtual Touch Gamepad (Visible on Mobile / Touch screens) */}
-      <div className="w-full bg-slate-950 border-t border-slate-800/80 p-3 flex items-center justify-between gap-4">
+      <div className="qgx-guest-controls w-full bg-slate-950 border-t border-slate-800/80 p-3 flex items-center justify-between gap-4 touch-none">
         {/* Left: D-Pad */}
         <div className="grid grid-cols-3 gap-1.5 w-32 h-32 items-center justify-items-center">
           <div />
           <button
             type="button"
-            onPointerDown={() => handleButtonAction('keydown', 'UP')}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'UP'); }}
             onPointerUp={() => handleButtonAction('keyup', 'UP')}
-            onPointerLeave={() => handleButtonAction('keyup', 'UP')}
+            onPointerCancel={() => handleButtonAction('keyup', 'UP')}
             className={`w-10 h-10 rounded-xl bg-slate-900 border text-slate-200 font-bold flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
               activeButtons.has('UP') ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg' : 'border-slate-700'
             }`}
@@ -590,9 +624,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
 
           <button
             type="button"
-            onPointerDown={() => handleButtonAction('keydown', 'LEFT')}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'LEFT'); }}
             onPointerUp={() => handleButtonAction('keyup', 'LEFT')}
-            onPointerLeave={() => handleButtonAction('keyup', 'LEFT')}
+            onPointerCancel={() => handleButtonAction('keyup', 'LEFT')}
             className={`w-10 h-10 rounded-xl bg-slate-900 border text-slate-200 font-bold flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
               activeButtons.has('LEFT') ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg' : 'border-slate-700'
             }`}
@@ -602,9 +636,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           <div className="w-6 h-6 rounded-full bg-slate-800/50" />
           <button
             type="button"
-            onPointerDown={() => handleButtonAction('keydown', 'RIGHT')}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'RIGHT'); }}
             onPointerUp={() => handleButtonAction('keyup', 'RIGHT')}
-            onPointerLeave={() => handleButtonAction('keyup', 'RIGHT')}
+            onPointerCancel={() => handleButtonAction('keyup', 'RIGHT')}
             className={`w-10 h-10 rounded-xl bg-slate-900 border text-slate-200 font-bold flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
               activeButtons.has('RIGHT') ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg' : 'border-slate-700'
             }`}
@@ -615,9 +649,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           <div />
           <button
             type="button"
-            onPointerDown={() => handleButtonAction('keydown', 'DOWN')}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'DOWN'); }}
             onPointerUp={() => handleButtonAction('keyup', 'DOWN')}
-            onPointerLeave={() => handleButtonAction('keyup', 'DOWN')}
+            onPointerCancel={() => handleButtonAction('keyup', 'DOWN')}
             className={`w-10 h-10 rounded-xl bg-slate-900 border text-slate-200 font-bold flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
               activeButtons.has('DOWN') ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg' : 'border-slate-700'
             }`}
@@ -632,9 +666,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onPointerDown={() => handleButtonAction('keydown', 'L')}
+              onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'L'); }}
               onPointerUp={() => handleButtonAction('keyup', 'L')}
-              onPointerLeave={() => handleButtonAction('keyup', 'L')}
+              onPointerCancel={() => handleButtonAction('keyup', 'L')}
               className={`px-3 py-1.5 rounded-lg bg-slate-900 border text-[11px] font-mono font-bold text-slate-300 active:scale-95 transition-all ${
                 activeButtons.has('L') ? 'bg-amber-400 text-slate-950 border-amber-300' : 'border-slate-700'
               }`}
@@ -643,9 +677,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
             </button>
             <button
               type="button"
-              onPointerDown={() => handleButtonAction('keydown', 'R')}
+              onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'R'); }}
               onPointerUp={() => handleButtonAction('keyup', 'R')}
-              onPointerLeave={() => handleButtonAction('keyup', 'R')}
+              onPointerCancel={() => handleButtonAction('keyup', 'R')}
               className={`px-3 py-1.5 rounded-lg bg-slate-900 border text-[11px] font-mono font-bold text-slate-300 active:scale-95 transition-all ${
                 activeButtons.has('R') ? 'bg-amber-400 text-slate-950 border-amber-300' : 'border-slate-700'
               }`}
@@ -657,9 +691,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onPointerDown={() => handleButtonAction('keydown', 'SELECT')}
+              onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'SELECT'); }}
               onPointerUp={() => handleButtonAction('keyup', 'SELECT')}
-              onPointerLeave={() => handleButtonAction('keyup', 'SELECT')}
+              onPointerCancel={() => handleButtonAction('keyup', 'SELECT')}
               className={`px-3 py-1 rounded-md bg-slate-900 border text-[10px] font-mono font-bold text-slate-400 active:scale-95 transition-all ${
                 activeButtons.has('SELECT') ? 'bg-amber-400 text-slate-950 border-amber-300' : 'border-slate-800'
               }`}
@@ -668,9 +702,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
             </button>
             <button
               type="button"
-              onPointerDown={() => handleButtonAction('keydown', 'START')}
+              onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'START'); }}
               onPointerUp={() => handleButtonAction('keyup', 'START')}
-              onPointerLeave={() => handleButtonAction('keyup', 'START')}
+              onPointerCancel={() => handleButtonAction('keyup', 'START')}
               className={`px-3 py-1 rounded-md bg-slate-900 border text-[10px] font-mono font-bold text-slate-400 active:scale-95 transition-all ${
                 activeButtons.has('START') ? 'bg-amber-400 text-slate-950 border-amber-300' : 'border-slate-800'
               }`}
@@ -685,9 +719,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           <div />
           <button
             type="button"
-            onPointerDown={() => handleButtonAction('keydown', 'X')}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'X'); }}
             onPointerUp={() => handleButtonAction('keyup', 'X')}
-            onPointerLeave={() => handleButtonAction('keyup', 'X')}
+            onPointerCancel={() => handleButtonAction('keyup', 'X')}
             className={`w-10 h-10 rounded-full bg-blue-950/80 border text-blue-300 font-bold flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
               activeButtons.has('X') ? 'bg-blue-400 text-slate-950 border-blue-200 shadow-lg' : 'border-blue-700/60'
             }`}
@@ -698,9 +732,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
 
           <button
             type="button"
-            onPointerDown={() => handleButtonAction('keydown', 'Y')}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'Y'); }}
             onPointerUp={() => handleButtonAction('keyup', 'Y')}
-            onPointerLeave={() => handleButtonAction('keyup', 'Y')}
+            onPointerCancel={() => handleButtonAction('keyup', 'Y')}
             className={`w-10 h-10 rounded-full bg-emerald-950/80 border text-emerald-300 font-bold flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
               activeButtons.has('Y') ? 'bg-emerald-400 text-slate-950 border-emerald-200 shadow-lg' : 'border-emerald-700/60'
             }`}
@@ -710,9 +744,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           <div className="w-4 h-4" />
           <button
             type="button"
-            onPointerDown={() => handleButtonAction('keydown', 'A')}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'A'); }}
             onPointerUp={() => handleButtonAction('keyup', 'A')}
-            onPointerLeave={() => handleButtonAction('keyup', 'A')}
+            onPointerCancel={() => handleButtonAction('keyup', 'A')}
             className={`w-10 h-10 rounded-full bg-red-950/80 border text-red-300 font-bold flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
               activeButtons.has('A') ? 'bg-red-400 text-slate-950 border-red-200 shadow-lg' : 'border-red-700/60'
             }`}
@@ -723,9 +757,9 @@ export const GuestRemotePlayer: React.FC<GuestRemotePlayerProps> = ({
           <div />
           <button
             type="button"
-            onPointerDown={() => handleButtonAction('keydown', 'B')}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); handleButtonAction('keydown', 'B'); }}
             onPointerUp={() => handleButtonAction('keyup', 'B')}
-            onPointerLeave={() => handleButtonAction('keyup', 'B')}
+            onPointerCancel={() => handleButtonAction('keyup', 'B')}
             className={`w-10 h-10 rounded-full bg-yellow-950/80 border text-yellow-300 font-bold flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
               activeButtons.has('B') ? 'bg-yellow-400 text-slate-950 border-yellow-200 shadow-lg' : 'border-yellow-700/60'
             }`}

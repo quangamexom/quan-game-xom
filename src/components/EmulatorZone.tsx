@@ -41,7 +41,7 @@ import { EditDescriptionModal } from './EditDescriptionModal';
 import { requestSafeAction } from '../utils/emulatorManager';
 import { copyTextToClipboard, getGameShareUrl } from '../utils/shareUtils';
 import { LoadingWordsSpinner } from './LoadingWordsSpinner';
-import { HostWebRTCSession, P2_KEY_MAPPINGS } from '../services/webrtcRemotePlay';
+import { HostWebRTCSession, P2_BUTTON_INDEX } from '../services/webrtcRemotePlay';
 import { GuestRemotePlayer } from './GuestRemotePlayer';
 
 export interface PresetRom {
@@ -910,14 +910,13 @@ export const EmulatorZone: React.FC = () => {
 
         // When Player 2 sends an input event over DataChannel:
         session.onPlayer2Input = (action, button) => {
-          const keyInfo = P2_KEY_MAPPINGS[button];
-          if (keyInfo && emulatorIframeRef.current?.contentWindow) {
+          const buttonIndex = P2_BUTTON_INDEX[button];
+          if (buttonIndex !== undefined && emulatorIframeRef.current?.contentWindow) {
             emulatorIframeRef.current.contentWindow.postMessage({
               type: 'P2_INPUT',
               action,
-              button,
-              keyInfo
-            }, '*');
+              buttonIndex
+            }, window.location.origin);
           }
         };
 
@@ -1378,22 +1377,14 @@ export const EmulatorZone: React.FC = () => {
           document.body.innerHTML = "";
         } catch(err) {}
       } else if (e.data && e.data.type === "P2_INPUT") {
-        // 5. Dispatch Player 2 Remote Input to Emulator
-        var action = e.data.action;
-        var keyInfo = e.data.keyInfo;
-        if (keyInfo) {
-          var keyEvt = new KeyboardEvent(action, {
-            key: keyInfo.key,
-            code: keyInfo.code,
-            keyCode: keyInfo.keyCode,
-            which: keyInfo.keyCode,
-            bubbles: true,
-            cancelable: true
-          });
-          document.dispatchEvent(keyEvt);
-          window.dispatchEvent(keyEvt);
-          var el = document.getElementById("ejs-game-container");
-          if (el) el.dispatchEvent(keyEvt);
+        // 5. Feed EmulatorJS's game manager directly. Synthetic KeyboardEvents
+        // do not reliably reach the core and can map to Player 1 instead.
+        var buttonIndex = e.data.buttonIndex;
+        var manager = window.EJS_emulator && window.EJS_emulator.gameManager;
+        if (Number.isInteger(buttonIndex) && buttonIndex >= 0 && buttonIndex <= 11 &&
+            (e.data.action === "keydown" || e.data.action === "keyup") &&
+            manager && typeof manager.simulateInput === "function") {
+          manager.simulateInput(1, buttonIndex, e.data.action === "keydown" ? 1 : 0);
         }
       }
     });
