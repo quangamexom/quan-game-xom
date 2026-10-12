@@ -14,12 +14,14 @@ export interface NetplayRoomStatus {
   guestAnswer?: string;
   hostIceCandidates?: string[];
   guestIceCandidates?: string[];
+  signalSessionId?: string;
 }
 
 // In-memory fallback when BLOB_READ_WRITE_TOKEN is not available.  Do not use
 // this as the source of truth when Blob is configured: Vercel can route the
 // host and guest requests to different serverless instances.
 const inMemoryRooms = new Map<string, NetplayRoomStatus>();
+const immutableSignalCache = new Map<string, string>();
 
 async function persistRoom(room: NetplayRoomStatus): Promise<void> {
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
@@ -32,6 +34,59 @@ async function persistRoom(room: NetplayRoomStatus): Promise<void> {
     allowOverwrite: true,
     contentType: "application/json"
   });
+}
+
+// Signaling must not use the mutable room JSON: concurrent serverless ICE
+// requests overwrite each other's answers/candidates, and overwritten public
+// blobs can be cached for up to a minute. Store each message at a unique path.
+async function readImmutableSignals(roomId: string, token: string): Promise<Partial<NetplayRoomStatus> | null> {
+  const prefix = `netplay-signals/${roomId}/`;
+  const { blobs } = await list({ token, prefix, limit: 1000 });
+  const offers = blobs.filter((blob) => blob.pathname.startsWith(prefix) && blob.pathname.endsWith('/offer.json'));
+  if (!offers.length) return null;
+
+  const latestOffer = offers.reduce((latest, blob) =>
+    new Date(blob.uploadedAt).getTime() > new Date(latest.uploadedAt).getTime() ? blob : latest
+  );
+  const sessionId = latestOffer.pathname.slice(prefix.length, -'/offer.json'.length);
+  const sessionPrefix = `${prefix}${sessionId}/`;
+  const sessionBlobs = blobs.filter((blob) => blob.pathname.startsWith(sessionPrefix));
+  const answer = sessionBlobs.filter((blob) => blob.pathname.includes('/answer-'))
+    .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime())[0];
+
+  const readPayload = async (url: string): Promise<string | null> => {
+    const cached = immutableSignalCache.get(url);
+    if (cached) return cached;
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok) return null;
+      const stored = await response.json();
+      if (typeof stored.payload !== 'string') return null;
+      if (immutableSignalCache.size > 2000) immutableSignalCache.clear();
+      immutableSignalCache.set(url, stored.payload);
+      return stored.payload;
+    } catch (error) {
+      console.warn(`[Netplay Signaling] Could not read immutable signal for ${roomId}:`, error);
+      return null;
+    }
+  };
+
+  const hostCandidates = sessionBlobs.filter((blob) => blob.pathname.includes('/candidate-p1-'));
+  const guestCandidates = sessionBlobs.filter((blob) => blob.pathname.includes('/candidate-p2-'));
+  const [hostOffer, guestAnswer, ...candidatePayloads] = await Promise.all([
+    readPayload(latestOffer.url),
+    answer ? readPayload(answer.url) : Promise.resolve(null),
+    ...hostCandidates.map((blob) => readPayload(blob.url)),
+    ...guestCandidates.map((blob) => readPayload(blob.url))
+  ]);
+  if (!hostOffer) return null;
+  return {
+    signalSessionId: sessionId,
+    hostOffer,
+    guestAnswer: guestAnswer || undefined,
+    hostIceCandidates: candidatePayloads.slice(0, hostCandidates.length).filter((item): item is string => Boolean(item)),
+    guestIceCandidates: candidatePayloads.slice(hostCandidates.length).filter((item): item is string => Boolean(item))
+  };
 }
 
 // Auto clean rooms older than 15 minutes
@@ -55,6 +110,12 @@ async function cleanOldRooms() {
         if (now - new Date(blob.uploadedAt).getTime() > maxAge) {
           await del(blob.url, { token: blobToken });
           console.log(`[Netplay Storage] Expired room cleaned from Blob: ${blob.pathname}`);
+        }
+      }
+      const { blobs: signals } = await list({ token: blobToken, prefix: 'netplay-signals/', limit: 1000 });
+      for (const blob of signals) {
+        if (now - new Date(blob.uploadedAt).getTime() > maxAge) {
+          await del(blob.url, { token: blobToken });
         }
       }
     } catch (err) {
@@ -248,6 +309,14 @@ export async function getRoomStatus(roomId: string): Promise<NetplayRoomStatus |
           if (res.ok) {
             const data = (await res.json()) as NetplayRoomStatus;
             if (data && data.roomId) {
+              if (data.started) {
+                try {
+                  const signals = await readImmutableSignals(cleanId, blobToken);
+                  if (signals) Object.assign(data, signals);
+                } catch (error) {
+                  console.warn(`[Netplay Signaling] Could not list immutable signals for ${cleanId}:`, error);
+                }
+              }
               inMemoryRooms.set(cleanId, data);
               return data;
             }
@@ -283,6 +352,8 @@ export async function deleteNetplayRoom(roomId: string): Promise<boolean> {
         await del(targetBlob.url, { token: blobToken });
         console.log(`[Netplay Storage] Deleted room from Vercel Blob: ${cleanId}`);
       }
+      const { blobs: signals } = await list({ token: blobToken, prefix: `netplay-signals/${cleanId}/`, limit: 1000 });
+      await Promise.all(signals.map((blob) => del(blob.url, { token: blobToken })));
     } catch (err) {
       console.warn(`[Netplay Storage] Error deleting room from Vercel Blob (${cleanId}):`, err);
     }
@@ -295,9 +366,26 @@ export async function saveSignalPayload(
   roomId: string,
   type: 'offer' | 'answer' | 'candidate',
   payload: any,
-  role: 'p1' | 'p2' = 'p1'
+  role: 'p1' | 'p2' = 'p1',
+  sessionId?: string
 ): Promise<NetplayRoomStatus | null> {
   const cleanId = roomId.trim().toLowerCase();
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
+  if (blobToken && sessionId) {
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(sessionId)) throw new Error('Invalid signaling session ID');
+    const eventName = type === 'offer' ? 'offer.json' : `${type}-${role}-${crypto.randomUUID()}.json`;
+    await put(`netplay-signals/${cleanId}/${sessionId}/${eventName}`, JSON.stringify({
+      payload: typeof payload === 'string' ? payload : JSON.stringify(payload)
+    }), {
+      access: 'public',
+      token: blobToken,
+      addRandomSuffix: false,
+      contentType: 'application/json'
+    });
+    console.log(`[Netplay Signaling] Stored immutable ${type} (${role}) for ${cleanId}/${sessionId}`);
+    return null;
+  }
+
   let room = (await getRoomStatus(cleanId)) || undefined;
   const now = Date.now();
   if (!room) {
@@ -345,7 +433,6 @@ export async function saveSignalPayload(
   room.updatedAt = now;
   inMemoryRooms.set(cleanId, room);
 
-  const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
   if (blobToken) {
     await persistRoom(room);
     console.log(`[Netplay Signaling] Synced ${type} (${role}) for room ${cleanId} to Vercel Blob`);

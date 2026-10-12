@@ -77,6 +77,7 @@ export class HostWebRTCSession {
   private pollInterval: any = null;
   private pingInterval: any = null;
   private heldGuestButtons = new Set<NetplayButton>();
+  private signalSessionId = `${Date.now().toString(36)}-${crypto.randomUUID()}`;
 
   public onPlayer2Input?: (action: 'keydown' | 'keyup', button: NetplayButton) => void;
   public onConnectionStateChange?: (state: RTCPeerConnectionState, iceState?: RTCIceConnectionState) => void;
@@ -232,7 +233,7 @@ export class HostWebRTCSession {
       const res = await fetch('/api/netplay/signal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ room: this.roomId, type, payload, role })
+        body: JSON.stringify({ room: this.roomId, type, payload, role, sessionId: this.signalSessionId })
       });
       if (!res.ok) {
         console.warn(`[HostWebRTC Signal Warning] POST /api/netplay/signal HTTP ${res.status}`);
@@ -259,6 +260,7 @@ export class HostWebRTCSession {
         const data = await res.json();
         const status = data.status;
         if (!status) return;
+        if (status.signalSessionId && status.signalSessionId !== this.signalSessionId) return;
 
         // 1. Process Remote Answer from Guest
         if (status.guestAnswer && !this.hasRemoteAnswer) {
@@ -353,6 +355,7 @@ export class GuestWebRTCSession {
   private pollInterval: any = null;
   private pingInterval: any = null;
   private remoteStream: MediaStream | null = null;
+  private signalSessionId: string | undefined;
 
   public onRemoteStream?: (stream: MediaStream) => void;
   public onConnectionStateChange?: (state: RTCPeerConnectionState, iceState?: RTCIceConnectionState) => void;
@@ -509,7 +512,7 @@ export class GuestWebRTCSession {
       const res = await fetch('/api/netplay/signal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ room: this.roomId, type, payload, role })
+        body: JSON.stringify({ room: this.roomId, type, payload, role, sessionId: this.signalSessionId })
       });
       if (!res.ok) {
         console.warn(`[GuestWebRTC Signal Warning] POST /api/netplay/signal HTTP ${res.status}`);
@@ -543,6 +546,7 @@ export class GuestWebRTCSession {
           if (this.isDestroyed || !this.peerConnection) return;
           console.log(`%c[GuestWebRTC] 📥 [Step 2/4] Received Host SDP Offer from server! Applying remote description...`, 'color: #06b6d4; font-weight: bold;');
           this.hasProcessedOffer = true;
+          this.signalSessionId = status.signalSessionId;
 
           const offerDesc = typeof status.hostOffer === 'string'
             ? JSON.parse(status.hostOffer)

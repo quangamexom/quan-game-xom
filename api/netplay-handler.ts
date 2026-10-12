@@ -50,7 +50,7 @@ export default async function handler(req: any, res: any) {
     }
     if (action === "signal" && req.method === "POST") {
       if (!body.type || !body.payload) return res.status(400).json({ success: false, error: "Thiếu dữ liệu signal" });
-      const status = await saveSignalPayload(room, body.type, body.payload, body.role === "p2" ? "p2" : "p1");
+      const status = await saveSignalPayload(room, body.type, body.payload, body.role === "p2" ? "p2" : "p1", body.sessionId);
       return res.status(200).json({ success: true, room, status });
     }
     if ((action === "delete-room" || action === "leave-room") && ["POST", "DELETE"].includes(req.method)) {

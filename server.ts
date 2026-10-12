@@ -1251,7 +1251,7 @@ app.post(["/api/netplay/signal", "/netplay/signal"], async (req, res) => {
     }
 
     console.log(`[Netplay Signal API] 📡 Received [${type}] from [${role}] for room [${room}]`);
-    const status = await saveSignalPayload(room, type, payload, role);
+    const status = await saveSignalPayload(room, type, payload, role, req.body?.sessionId);
     return res.json({ success: true, room, type, status });
   } catch (err: any) {
     console.error("[Netplay Signal API Error]:", err);
