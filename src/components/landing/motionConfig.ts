@@ -1,53 +1,91 @@
-// QGX Motion Language Spec (derived from iart-ai/motion-skills: animation-principles + motion-art-direction)
-// Tone: Calm-Sharp Nostalgic Editorial with Restrained Kinetic Accents
-// Two core curves only: EASE_OUT_EXPO (entrances/landings) & EASE_MASCOT_POP (sparing mascot personality)
+// QGX Motion & Smoked Glass Timing System
+// Single animation engine: motion/react + native scroll + CSS transitions
 
-export const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
-export const EASE_MASCOT_POP: [number, number, number, number] = [0.34, 1.56, 0.64, 1];
+export const EASE_PREMIUM: [number, number, number, number] = [0.22, 1, 0.36, 1];
+export const EASE_EXPO_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export const MOTION_DURATION = {
-  micro: 0.2,
-  ui: 0.38,
-  enter: 0.55,
-  hero: 0.72,
+  bubble: 0.18, // 180ms speech bubble pop (0.96 -> 1)
+  button: 0.18, // 150-220ms button feedback
+  hover: 0.28, // 250-350ms hover
+  banner: 0.65, // 650ms nostalgic banner frame open (96% -> 100%)
+  reveal: 0.62, // section editorial reveal
+  hero: 1.0, // ~1s Hero camera settle (1.035 -> 1)
+} as const;
+
+export const MOTION_STAGGER = {
+  roadmap: 0.06, // 60ms stagger across 3 roadmap stages
+  community: 0.06, // 60ms crisp community cards
+  phrase: 0.085,
 } as const;
 
 export const VIEWPORT_ONCE = {
   once: true,
-  amount: 0.2,
+  amount: 0.18,
 } as const;
 
-export const fadeUpVariants = {
-  hidden: { opacity: 0, y: 20 },
+export const NAV_INDICATOR_SPRING = {
+  type: 'spring' as const,
+  stiffness: 380,
+  damping: 34,
+  mass: 0.9,
+};
+
+export const editorialFadeVariants = {
+  hidden: { opacity: 0, y: 14 },
   visible: (delay = 0) => ({
     opacity: 1,
     y: 0,
     transition: {
-      duration: MOTION_DURATION.enter,
+      duration: MOTION_DURATION.reveal,
       delay,
-      ease: EASE_OUT_EXPO,
+      ease: EASE_PREMIUM,
     },
   }),
 };
 
-export const staggerContainerVariants = {
+// Roadmap 3 cards reveal once with 60ms stagger
+export const roadmapContainerVariants = {
   hidden: {},
   visible: {
     transition: {
-      staggerChildren: 0.08,
-      delayChildren: 0.06,
+      staggerChildren: MOTION_STAGGER.roadmap,
+      delayChildren: 0.04,
     },
   },
 };
 
-export const staggerCardVariants = {
-  hidden: { opacity: 0, y: 18 },
+export const roadmapCardVariants = {
+  hidden: { opacity: 0, x: -16 },
+  visible: {
+    opacity: 1,
+    x: 0,
+    transition: {
+      duration: 0.58,
+      ease: EASE_PREMIUM,
+    },
+  },
+};
+
+// Community 3 cards fast reveal
+export const communityContainerVariants = {
+  hidden: {},
+  visible: {
+    transition: {
+      staggerChildren: MOTION_STAGGER.community,
+      delayChildren: 0.04,
+    },
+  },
+};
+
+export const communityCardVariants = {
+  hidden: { opacity: 0, y: 14 },
   visible: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: MOTION_DURATION.enter,
-      ease: EASE_OUT_EXPO,
+      duration: 0.54,
+      ease: EASE_PREMIUM,
     },
   },
 };

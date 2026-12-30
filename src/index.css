@@ -1,7 +1,63 @@
 @import "tailwindcss";
 
+:root {
+  --qgx-glass-bg: rgba(15, 23, 38, 0.62);
+  --qgx-glass-bg-roadmap: rgba(15, 23, 38, 0.78);
+  --qgx-glass-bg-btn: rgba(15, 23, 38, 0.68);
+  --qgx-glass-bg-btn-hover: rgba(22, 34, 56, 0.84);
+  --qgx-glass-nav-bg: rgba(10, 16, 29, 0.72);
+  --qgx-glass-nav-bg-scrolled: rgba(10, 16, 29, 0.88);
+  --qgx-glass-border: rgba(255, 255, 255, 0.12);
+  --qgx-glass-top-edge: rgba(255, 255, 255, 0.22);
+  --qgx-glass-blur: 16px;
+  --qgx-glass-nav-blur: 20px;
+  --qgx-glass-saturate: 115%;
+  --qgx-spotlight-radius: 240px;
+  --qgx-spotlight-alpha: 0.10;
+  --qgx-spotlight-fade-ms: 220ms;
+  --qgx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --qgx-duration-hover: 280ms;
+}
+
+@media (hover: none), (pointer: coarse) {
+  :root {
+    --qgx-glass-blur: 10px;
+    --qgx-glass-nav-blur: 10px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --qgx-glass-bg: rgba(15, 23, 38, 0.94);
+    --qgx-glass-bg-roadmap: rgba(15, 23, 38, 0.96);
+    --qgx-glass-bg-btn: rgba(15, 23, 38, 0.94);
+    --qgx-glass-bg-btn-hover: rgba(24, 36, 58, 0.98);
+    --qgx-glass-nav-bg: rgba(10, 16, 29, 0.96);
+    --qgx-glass-nav-bg-scrolled: rgba(10, 16, 29, 0.98);
+    --qgx-glass-blur: 0px;
+    --qgx-glass-nav-blur: 0px;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --qgx-glass-bg: rgba(15, 23, 38, 0.94);
+    --qgx-glass-bg-roadmap: rgba(15, 23, 38, 0.96);
+    --qgx-glass-bg-btn: rgba(15, 23, 38, 0.94);
+    --qgx-glass-bg-btn-hover: rgba(24, 36, 58, 0.98);
+    --qgx-glass-nav-bg: rgba(10, 16, 29, 0.96);
+    --qgx-glass-nav-bg-scrolled: rgba(10, 16, 29, 0.98);
+  }
+}
+
 html {
   scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -74,7 +130,139 @@ body {
     font-family: 'Be Vietnam Pro', system-ui, sans-serif;
   }
 
-  /* QGX v2.4 Anti AI-Slop Surface Tokens — Clean dark tavern, restrained hairlines */
+  /* QGX Smoked Glass & Pointer Spotlight Surface Tokens (Anti AI-Slop, edge-only rim) */
+  .qgx-glass-nav {
+    background-color: var(--qgx-glass-nav-bg);
+    -webkit-backdrop-filter: blur(var(--qgx-glass-nav-blur)) saturate(var(--qgx-glass-saturate));
+    backdrop-filter: blur(var(--qgx-glass-nav-blur)) saturate(var(--qgx-glass-saturate));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    transition: background-color 300ms var(--qgx-ease),
+      border-color 300ms var(--qgx-ease),
+      box-shadow 300ms var(--qgx-ease);
+  }
+
+  .qgx-glass-nav.is-scrolled {
+    background-color: var(--qgx-glass-nav-bg-scrolled);
+    border-bottom-color: rgba(255, 255, 255, 0.13);
+    box-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.85);
+  }
+
+  .qgx-glass-card {
+    position: relative;
+    background-color: var(--qgx-glass-bg);
+    -webkit-backdrop-filter: blur(var(--qgx-glass-blur)) saturate(var(--qgx-glass-saturate));
+    backdrop-filter: blur(var(--qgx-glass-blur)) saturate(var(--qgx-glass-saturate));
+    border: 1px solid var(--qgx-glass-border);
+    box-shadow: 0 22px 48px -26px rgba(0, 0, 0, 0.92),
+      inset 0 1px 0 var(--qgx-glass-top-edge);
+  }
+
+  .qgx-glass-card--roadmap {
+    background-color: var(--qgx-glass-bg-roadmap);
+  }
+
+  .qgx-glass-card--interactive {
+    transition: transform var(--qgx-duration-hover) var(--qgx-ease),
+      border-color var(--qgx-duration-hover) var(--qgx-ease),
+      box-shadow var(--qgx-duration-hover) var(--qgx-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .qgx-glass-card--interactive:hover {
+      transform: translateY(-4px);
+      border-color: var(--qgx-card-hover-border, rgba(255, 255, 255, 0.22));
+      box-shadow: 0 26px 56px -24px rgba(0, 0, 0, 0.96),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .qgx-glass-card--interactive:hover {
+      transform: none;
+    }
+  }
+
+  .qgx-glass-fx {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .qgx-glass-rim {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 1px 0 var(--qgx-glass-top-edge),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  }
+
+  .qgx-spotlight-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      var(--qgx-spotlight-radius) circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgba(var(--qgx-spot-rgb, 245, 166, 35), var(--qgx-spotlight-alpha)),
+      transparent 72%
+    );
+    transition: opacity var(--qgx-spotlight-fade-ms) var(--qgx-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    [data-spot-active="true"] > .qgx-glass-fx > .qgx-spotlight-layer {
+      opacity: 1;
+    }
+  }
+
+  @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+    .qgx-spotlight-layer {
+      display: none;
+    }
+  }
+
+  .qgx-glass-btn {
+    background-color: var(--qgx-glass-bg-btn);
+    -webkit-backdrop-filter: blur(var(--qgx-glass-blur)) saturate(var(--qgx-glass-saturate));
+    backdrop-filter: blur(var(--qgx-glass-blur)) saturate(var(--qgx-glass-saturate));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 12px 28px -14px rgba(0, 0, 0, 0.8);
+    transition: background-color 220ms var(--qgx-ease),
+      border-color 220ms var(--qgx-ease),
+      color 220ms var(--qgx-ease),
+      transform 180ms var(--qgx-ease);
+  }
+
+  .qgx-glass-btn:hover {
+    background-color: var(--qgx-glass-bg-btn-hover);
+    border-color: rgba(124, 228, 244, 0.45);
+  }
+
+  /* Wide, ultra-soft static atmospheric wash (3-5% opacity, no isolated circles) */
+  .qgx-ambient-wash-warm {
+    background: radial-gradient(
+      92% 65% at 28% 55%,
+      rgba(245, 166, 35, 0.048) 0%,
+      rgba(185, 56, 44, 0.032) 48%,
+      transparent 78%
+    );
+  }
+
+  .qgx-ambient-wash-cool {
+    background: radial-gradient(
+      95% 70% at 50% 52%,
+      rgba(34, 211, 238, 0.042) 0%,
+      rgba(245, 166, 35, 0.025) 52%,
+      transparent 80%
+    );
+  }
+
+  /* Legacy surface alias kept intact for non-landing components */
   .qgx-surface {
     background: linear-gradient(180deg, rgba(19, 27, 46, 0.88) 0%, rgba(11, 16, 30, 0.94) 100%);
     border: 1px solid rgba(255, 255, 255, 0.09);
@@ -82,14 +270,21 @@ body {
   }
 
   .qgx-surface-hover {
-    transition: border-color 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-      transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .qgx-surface-hover:hover {
     border-color: rgba(245, 166, 35, 0.38);
+    transform: translateY(-4px);
     box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(245, 166, 35, 0.14);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .qgx-surface-hover:hover {
+      transform: none;
+    }
   }
 
   .qgx-tavern-grain {

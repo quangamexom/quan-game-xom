@@ -13,10 +13,10 @@ export const LandingFooter: React.FC = () => {
             className="w-12 h-12 object-contain"
           />
           <div className="text-left">
-            <div className="font-anton text-2xl tracking-wide text-[#F5EFE4] leading-none">
+            <div className="font-anton text-2xl tracking-wide text-[#F5EFE4] leading-tight">
               QUÁN GAME <span className="text-[#F5A623]">XÓM</span>
             </div>
-            <div className="text-xs font-body text-slate-400 mt-1">
+            <div className="text-xs font-body text-slate-400 mt-0.5">
               Quán beer của game thủ trên Internet
             </div>
           </div>
@@ -35,7 +35,7 @@ export const LandingFooter: React.FC = () => {
             href="https://www.facebook.com/quangamexomreboot/"
             target="_blank"
             rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#1877F2] hover:text-white border border-white/10 text-slate-300 flex items-center justify-center transition-all duration-200 cursor-pointer"
+            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#1877F2] hover:text-white border border-white/10 hover:border-[#1877F2] text-slate-300 flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
             aria-label="Facebook"
             title="Facebook Quán Game Xóm"
           >
@@ -45,7 +45,7 @@ export const LandingFooter: React.FC = () => {
             href="https://t.me/quangamexomofficial"
             target="_blank"
             rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#229ED9] hover:text-white border border-white/10 text-slate-300 flex items-center justify-center transition-all duration-200 cursor-pointer"
+            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#229ED9] hover:text-white border border-white/10 hover:border-[#229ED9] text-slate-300 flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
             aria-label="Telegram"
             title="Telegram Quán Game Xóm"
           >
@@ -55,7 +55,7 @@ export const LandingFooter: React.FC = () => {
             href="https://discord.gg/4XG76eeXWp"
             target="_blank"
             rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#5865F2] hover:text-white border border-white/10 text-slate-300 flex items-center justify-center transition-all duration-200 cursor-pointer"
+            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#5865F2] hover:text-white border border-white/10 hover:border-[#5865F2] text-slate-300 flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
             aria-label="Discord"
             title="Discord Quán Game Xóm"
           >
@@ -63,9 +63,9 @@ export const LandingFooter: React.FC = () => {
           </a>
         </div>
 
-        <div className="pt-5 w-full border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-body text-slate-500">
+        <div className="pt-5 w-full border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-body text-slate-400">
           <span>© 2026 Quán Game Xóm — Quán game đầu ngõ của những gã U40.</span>
-          <span className="italic text-slate-500">
+          <span className="italic text-slate-400">
             Kể cho vui thôi, đừng có tin hết – Quán Game Xóm.
           </span>
         </div>
