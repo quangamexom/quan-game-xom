@@ -58,6 +58,9 @@ body {
 }
 
 @layer utilities {
+  .font-anton {
+    font-family: 'Anton', 'Chakra Petch', sans-serif;
+  }
   .font-cinematic {
     font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
   }
@@ -69,6 +72,29 @@ body {
   }
   .font-body {
     font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  }
+
+  /* QGX v2.4 Anti AI-Slop Surface Tokens — Clean dark tavern, restrained hairlines */
+  .qgx-surface {
+    background: linear-gradient(180deg, rgba(19, 27, 46, 0.88) 0%, rgba(11, 16, 30, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .qgx-surface-hover {
+    transition: border-color 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .qgx-surface-hover:hover {
+    border-color: rgba(245, 166, 35, 0.38);
+    box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(245, 166, 35, 0.14);
+  }
+
+  .qgx-tavern-grain {
+    background-image: radial-gradient(rgba(245, 239, 228, 0.04) 1px, transparent 0);
+    background-size: 24px 24px;
   }
 
   /* Text Neon & Retro CRT Glow Effects */
