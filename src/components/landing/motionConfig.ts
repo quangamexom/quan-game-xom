@@ -67,7 +67,7 @@ export const roadmapCardVariants = {
   },
 };
 
-// Community 3 cards fast reveal
+// Community 5 cards fast reveal
 export const communityContainerVariants = {
   hidden: {},
   visible: {

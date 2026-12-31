@@ -1,6 +1,8 @@
 import React from 'react';
-import { ChevronRight, Facebook, Send, MessageSquare } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { GameItem } from '../types';
+import { SOCIAL_CHANNELS } from '../data/socialChannels';
+import { SocialChannelIcon } from './SocialIcons';
 
 interface FooterProps {
   onOpenDonate: () => void;
@@ -72,38 +74,21 @@ export const Footer: React.FC<FooterProps> = ({
           <span>© 2026 QUÁN GAME XÓM</span>
         </div>
 
-        {/* 3. CENTER SOCIAL ICONS (Facebook, Telegram, Discord) */}
-        <div className="flex items-center justify-center gap-4 pt-1">
-          <a
-            href="https://www.facebook.com/quangamexomreboot/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-slate-900/90 hover:bg-blue-600 hover:text-white border border-slate-800 text-slate-300 flex items-center justify-center transition-all shadow-md cursor-pointer hover:scale-110"
-            aria-label="Facebook"
-            title="Facebook Quán Game Xóm"
-          >
-            <Facebook className="w-4 h-4" />
-          </a>
-          <a
-            href="https://t.me/quangamexomofficial"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-slate-900/90 hover:bg-sky-500 hover:text-white border border-slate-800 text-slate-300 flex items-center justify-center transition-all shadow-md cursor-pointer hover:scale-110"
-            aria-label="Telegram"
-            title="Telegram Quán Game Xóm"
-          >
-            <Send className="w-4 h-4" />
-          </a>
-          <a
-            href="https://discord.gg/4XG76eeXWp"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-slate-900/90 hover:bg-indigo-600 hover:text-white border border-slate-800 text-slate-300 flex items-center justify-center transition-all shadow-md cursor-pointer hover:scale-110"
-            aria-label="Discord"
-            title="Discord Quán Game Xóm"
-          >
-            <MessageSquare className="w-4 h-4" />
-          </a>
+        {/* 3. CENTER SOCIAL ICONS (Facebook, Telegram, Discord, YouTube, TikTok) */}
+        <div className="flex items-center justify-center gap-3 sm:gap-4 pt-1 flex-wrap">
+          {SOCIAL_CHANNELS.map((channel) => (
+            <a
+              key={channel.id}
+              href={channel.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`w-10 h-10 rounded-full bg-slate-900/90 border border-slate-800 text-slate-300 flex items-center justify-center transition-all shadow-md cursor-pointer hover:scale-110 ${channel.iconHoverClass}`}
+              aria-label={channel.ariaLabel}
+              title={channel.title}
+            >
+              <SocialChannelIcon id={channel.id} className="w-4 h-4" variant="compact" />
+            </a>
+          ))}
         </div>
 
         {/* Password Notice */}

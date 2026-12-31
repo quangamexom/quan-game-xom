@@ -3,8 +3,10 @@ import { Logo } from './Logo';
 import { useAdminMode } from '../hooks/useAdminMode';
 import { 
   Search, RefreshCw, Database, Coffee, Sparkles, User, Download, 
-  ChevronDown, ChevronRight, Facebook, Send, MessageSquare, Filter, Star
+  ChevronDown, ChevronRight, Filter, Star
 } from 'lucide-react';
+import { SOCIAL_CHANNELS } from '../data/socialChannels';
+import { SocialChannelIcon } from './SocialIcons';
 
 interface NavbarProps {
   searchQuery: string;
@@ -76,33 +78,23 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest hidden md:inline-block mr-1">
               CỘNG ĐỒNG:
             </span>
-            <a
-              href="https://www.facebook.com/quangamexomreboot/"
-              target="_blank"
-              rel="noreferrer"
-              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-900 hover:bg-blue-600 hover:text-white border border-slate-800 text-slate-400 flex items-center justify-center transition-all cursor-pointer"
-              title="Facebook Quán Game Xóm"
-            >
-              <Facebook className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            </a>
-            <a
-              href="https://t.me/quangamexomofficial"
-              target="_blank"
-              rel="noreferrer"
-              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-900 hover:bg-sky-500 hover:text-white border border-slate-800 text-slate-400 flex items-center justify-center transition-all cursor-pointer"
-              title="Telegram Quán Game Xóm"
-            >
-              <Send className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            </a>
-            <a
-              href="https://discord.gg/4XG76eeXWp"
-              target="_blank"
-              rel="noreferrer"
-              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-900 hover:bg-indigo-600 hover:text-white border border-slate-800 text-slate-400 flex items-center justify-center transition-all cursor-pointer"
-              title="Discord Community"
-            >
-              <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-            </a>
+            {SOCIAL_CHANNELS.map((channel) => (
+              <a
+                key={channel.id}
+                href={channel.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={channel.ariaLabel}
+                title={channel.title}
+                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-900 border border-slate-800 text-slate-400 flex items-center justify-center transition-all cursor-pointer ${channel.iconHoverClass}`}
+              >
+                <SocialChannelIcon
+                  id={channel.id}
+                  className="w-3 h-3 sm:w-3.5 sm:h-3.5"
+                  variant="compact"
+                />
+              </a>
+            ))}
           </div>
 
           {/* Top Right: Search Box + Sync & CMS Tools */}

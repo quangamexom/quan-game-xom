@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useScroll, useSpring } from 'motion/react';
-import { Facebook, Send, MessageSquare } from 'lucide-react';
+import { SOCIAL_CHANNELS } from '../../data/socialChannels';
+import { SocialChannelIcon } from '../SocialIcons';
 import { NAV_INDICATOR_SPRING } from './motionConfig';
 
 interface LandingNavbarProps {
@@ -50,7 +51,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
         }`}
       >
         <div
-          className={`max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 lg:gap-4 transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isCondensed ? 'h-14 sm:h-[62px]' : 'h-16 sm:h-[74px]'
           }`}
         >
@@ -58,13 +59,13 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('home-section')}
-            className="flex items-center gap-3 group cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B15] rounded-xl"
+            className="flex items-center gap-2 lg:gap-3 group cursor-pointer text-left shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B15] rounded-xl"
           >
             <div
               className={`shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05] group-hover:-rotate-1 ${
                 isCondensed
-                  ? 'w-9 h-9 sm:w-10 sm:h-10'
-                  : 'w-10 h-10 sm:w-12 sm:h-12'
+                  ? 'w-8 h-8 lg:w-10 lg:h-10'
+                  : 'w-9 h-9 lg:w-12 lg:h-12'
               }`}
             >
               <img
@@ -75,7 +76,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
             </div>
 
             <div className="flex flex-col">
-              <span className="font-anton text-lg sm:text-xl tracking-wide text-[#F5EFE4] leading-tight">
+              <span className="font-anton text-base lg:text-xl tracking-wide text-[#F5EFE4] leading-tight whitespace-nowrap">
                 QUÁN GAME <span className="text-[#F5A623]">XÓM</span>
               </span>
               <span
@@ -89,7 +90,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
           </button>
 
           {/* Center Navigation */}
-          <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-1">
+          <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-0.5 lg:gap-1">
             {NAV_ITEMS.map((item) => {
               const isActive = activeSection === item.category;
               return (
@@ -98,7 +99,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
                   type="button"
                   onClick={() => onNavigate(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative px-3 lg:px-3.5 py-2 rounded-lg font-display text-xs lg:text-sm font-bold uppercase tracking-wider whitespace-nowrap transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B15] ${
+                  className={`relative px-2 lg:px-3.5 py-2 rounded-lg font-display text-[11px] lg:text-sm font-bold uppercase tracking-normal lg:tracking-wider whitespace-nowrap transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B15] ${
                     isActive
                       ? 'text-[#F5A623]'
                       : 'text-slate-200 hover:text-[#F5EFE4]'
@@ -118,37 +119,24 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
           </nav>
 
           {/* Right Social Quick Links */}
-          <div className="flex items-center gap-2">
-            <a
-              href="https://www.facebook.com/quangamexomreboot/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Facebook Quán Game Xóm"
-              title="Facebook Quán Game Xóm"
-              className="w-9 h-9 rounded-full bg-white/[0.05] hover:bg-[#1877F2] text-slate-200 hover:text-white border border-white/12 hover:border-[#1877F2] flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
-            >
-              <Facebook className="w-4 h-4" />
-            </a>
-            <a
-              href="https://t.me/quangamexomofficial"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Telegram Quán Game Xóm"
-              title="Telegram Quán Game Xóm"
-              className="w-9 h-9 rounded-full bg-white/[0.05] hover:bg-[#229ED9] text-slate-200 hover:text-white border border-white/12 hover:border-[#229ED9] flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
-            >
-              <Send className="w-4 h-4" />
-            </a>
-            <a
-              href="https://discord.gg/4XG76eeXWp"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Discord Quán Game Xóm"
-              title="Discord Quán Game Xóm"
-              className="w-9 h-9 rounded-full bg-white/[0.05] hover:bg-[#5865F2] text-slate-200 hover:text-white border border-white/12 hover:border-[#5865F2] flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
-            >
-              <MessageSquare className="w-4 h-4" />
-            </a>
+          <div className="flex items-center gap-1 lg:gap-2 shrink-0">
+            {SOCIAL_CHANNELS.map((channel) => (
+              <a
+                key={channel.id}
+                href={channel.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={channel.ariaLabel}
+                title={channel.title}
+                className={`w-7 h-7 lg:w-9 lg:h-9 rounded-full bg-white/[0.05] text-slate-200 border border-white/12 flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] ${channel.iconHoverClass}`}
+              >
+                <SocialChannelIcon
+                  id={channel.id}
+                  className="w-3.5 h-3.5 lg:w-4 lg:h-4"
+                  variant="compact"
+                />
+              </a>
+            ))}
           </div>
         </div>
 

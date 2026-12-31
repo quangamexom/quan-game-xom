@@ -1,52 +1,10 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { MessageSquare, Send, Share2, Users, Sparkles, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Sparkles, ExternalLink, ShieldCheck } from 'lucide-react';
+import { SOCIAL_CHANNELS } from '../data/socialChannels';
+import { SocialChannelIcon } from './SocialIcons';
 
 export const SocialCommunitySection: React.FC = () => {
-  const socialLinks = [
-    {
-      name: 'Facebook Fanpage',
-      handle: '@quangamexomreboot',
-      description: 'Cập nhật tin tức game mới, link tải dự phòng và bài viết hoài niệm hàng ngày.',
-      url: 'https://www.facebook.com/quangamexomreboot/',
-      icon: (
-        <svg className="w-8 h-8 fill-current text-blue-400" viewBox="0 0 24 24">
-          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-        </svg>
-      ),
-      badge: 'CỘNG ĐỒNG 45K+',
-      gradient: 'from-blue-600/20 to-indigo-900/30',
-      borderColor: 'border-blue-500/40 hover:border-blue-400',
-      btnBg: 'bg-blue-600 hover:bg-blue-500 shadow-blue-500/30'
-    },
-    {
-      name: 'Telegram Chính Thức',
-      handle: '👉 Telegram Quán Game Xóm',
-      description: 'Kênh thông báo tải game siêu tốc, cập nhật fix lỗi và nhận request game Việt Hóa 24/7.',
-      url: 'https://t.me/quangamexomofficial',
-      icon: (
-        <Send className="w-8 h-8 text-cyan-400 fill-cyan-400/20" />
-      ),
-      badge: 'LINK TẢI FAST 24/7',
-      gradient: 'from-cyan-600/20 to-blue-900/30',
-      borderColor: 'border-cyan-500/40 hover:border-cyan-400',
-      btnBg: 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black shadow-cyan-500/30'
-    },
-    {
-      name: 'Discord Quán Game Xóm',
-      handle: '👉 Discord Quán Game Xóm',
-      description: 'Phòng trà chém gió, chia sẻ mã cheat, giao lưu đấu giải PS1 & Yugioh trực tuyến.',
-      url: 'https://discord.gg/4XG76eeXWp',
-      icon: (
-        <MessageSquare className="w-8 h-8 text-indigo-400 fill-indigo-400/20" />
-      ),
-      badge: 'VOICE CHÁT & GIẢ LẬP',
-      gradient: 'from-indigo-600/20 to-purple-900/30',
-      borderColor: 'border-indigo-500/40 hover:border-indigo-400',
-      btnBg: 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-500/30'
-    }
-  ];
-
   return (
     <section className="relative py-14 lg:py-20 bg-[#060812] border-t border-white/10 text-white overflow-hidden">
       {/* Background Neon Aura */}
@@ -71,24 +29,28 @@ export const SocialCommunitySection: React.FC = () => {
           </p>
         </div>
 
-        {/* Social Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-          {socialLinks.map((item, idx) => (
+        {/* Social Cards Grid — 6-col balanced layout (3 top + 2 bottom) */}
+        <div className="grid grid-cols-1 md:grid-cols-6 gap-6 sm:gap-8">
+          {SOCIAL_CHANNELS.map((item, idx) => (
             <motion.div
-              key={idx}
+              key={item.id}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: idx * 0.1 }}
-              className={`relative glass-card rounded-3xl p-6 sm:p-8 backdrop-blur-xl flex flex-col justify-between transition-all duration-300 hover:scale-[1.02] group`}
+              transition={{ delay: idx * 0.08 }}
+              className={`relative glass-card rounded-3xl p-6 sm:p-8 backdrop-blur-xl flex flex-col justify-between transition-all duration-300 hover:scale-[1.02] group ${item.gridSpanClass} ${item.portal.borderColor}`}
             >
               <div>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center justify-between gap-2 flex-wrap mb-6">
                   <div className="p-3.5 bg-slate-900/90 rounded-2xl border border-white/10 shadow-inner group-hover:scale-110 transition-transform">
-                    {item.icon}
+                    <SocialChannelIcon
+                      id={item.id}
+                      variant="card"
+                      className={`w-8 h-8 ${item.portal.iconColorClass}`}
+                    />
                   </div>
-                  <span className="text-[10px] font-display font-bold text-cyan-300 bg-cyan-950/80 border border-cyan-500/30 px-2.5 py-1 rounded-full uppercase tracking-tag">
-                    {item.badge}
+                  <span className="text-[10px] font-display font-bold text-cyan-300 bg-cyan-950/80 border border-cyan-500/30 px-2.5 py-1 rounded-full uppercase tracking-tag whitespace-nowrap">
+                    {item.portal.badge}
                   </span>
                 </div>
 
@@ -96,20 +58,21 @@ export const SocialCommunitySection: React.FC = () => {
                   {item.name}
                 </h3>
                 <div className="text-xs font-mono text-cyan-400 font-bold mt-1 mb-3">
-                  {item.handle}
+                  {item.portal.handle}
                 </div>
                 <p className="text-xs sm:text-sm font-body text-slate-300/90 leading-relaxed mb-6">
-                  {item.description}
+                  {item.portal.description}
                 </p>
               </div>
 
               <a
                 href={item.url}
                 target="_blank"
-                rel="noreferrer"
-                className={`w-full py-3.5 px-4 rounded-2xl ${item.btnBg} font-display font-black text-xs uppercase tracking-wider text-center flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer border border-white/20`}
+                rel="noopener noreferrer"
+                aria-label={`${item.portal.cta} — ${item.name}`}
+                className={`w-full py-3.5 px-4 rounded-2xl ${item.portal.btnBg} font-display font-black text-xs uppercase tracking-wider text-center flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer border border-white/20`}
               >
-                <span>THAM GIA NGAY</span>
+                <span>{item.portal.cta}</span>
                 <ExternalLink className="w-4 h-4" />
               </a>
 

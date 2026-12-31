@@ -1,5 +1,6 @@
 import React from 'react';
-import { Facebook, Send, MessageSquare } from 'lucide-react';
+import { SOCIAL_CHANNELS } from '../../data/socialChannels';
+import { SocialChannelIcon } from '../SocialIcons';
 
 export const LandingFooter: React.FC = () => {
   return (
@@ -30,37 +31,20 @@ export const LandingFooter: React.FC = () => {
         />
 
         {/* Social Links */}
-        <div className="flex items-center justify-center gap-3">
-          <a
-            href="https://www.facebook.com/quangamexomreboot/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#1877F2] hover:text-white border border-white/10 hover:border-[#1877F2] text-slate-300 flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
-            aria-label="Facebook"
-            title="Facebook Quán Game Xóm"
-          >
-            <Facebook className="w-4 h-4" />
-          </a>
-          <a
-            href="https://t.me/quangamexomofficial"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#229ED9] hover:text-white border border-white/10 hover:border-[#229ED9] text-slate-300 flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
-            aria-label="Telegram"
-            title="Telegram Quán Game Xóm"
-          >
-            <Send className="w-4 h-4" />
-          </a>
-          <a
-            href="https://discord.gg/4XG76eeXWp"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-[#5865F2] hover:text-white border border-white/10 hover:border-[#5865F2] text-slate-300 flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623]"
-            aria-label="Discord"
-            title="Discord Quán Game Xóm"
-          >
-            <MessageSquare className="w-4 h-4" />
-          </a>
+        <div className="flex items-center justify-center gap-3 flex-wrap">
+          {SOCIAL_CHANNELS.map((channel) => (
+            <a
+              key={channel.id}
+              href={channel.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`w-10 h-10 rounded-full bg-white/[0.04] border border-white/10 text-slate-300 flex items-center justify-center transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] ${channel.iconHoverClass}`}
+              aria-label={channel.ariaLabel}
+              title={channel.title}
+            >
+              <SocialChannelIcon id={channel.id} className="w-4 h-4" variant="compact" />
+            </a>
+          ))}
         </div>
 
         <div className="pt-5 w-full border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-body text-slate-400">
